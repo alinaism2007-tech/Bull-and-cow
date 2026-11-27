@@ -1,0 +1,202 @@
+/******************************************************************************
+
+                              Online C++ Compiler.
+               Code, Compile, Run and Debug C++ program online.
+Write your code in this editor and press "Run" button to compile and execute it.
+
+*******************************************************************************/
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+
+using namespace std;
+
+// Проверяем, что цифры числа не повторяются
+bool isValid(const string& number) {
+    if (number[0] == '0') {
+        return false;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        for (int j = i + 1; j < 4; j++) {
+            if (number[i] == number[j]) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+// Подсчитываем количество быков и коров
+pair<int, int> getResult(const string& secret,
+                         const string& guess) {
+    int bulls = 0;
+    int cows = 0;
+
+    for (int i = 0; i < 4; i++) {
+        if (secret[i] == guess[i]) {
+            bulls++;
+        } else if (secret.find(guess[i]) != string::npos) {
+            cows++;
+        }
+    }
+
+    return {bulls, cows};
+}
+
+// Создаем все возможные четырехзначные числа
+vector<string> createNumbers() {
+    vector<string> numbers;
+
+    for (int a = 1; a <= 9; a++) {
+        for (int b = 0; b <= 9; b++) {
+            for (int c = 0; c <= 9; c++) {
+                for (int d = 0; d <= 9; d++) {
+                    string number;
+                    number += char('0' + a);
+                    number += char('0' + b);
+                    number += char('0' + c);
+                    number += char('0' + d);
+
+                    if (isValid(number)) {
+                        numbers.push_back(number);
+                    }
+                }
+            }
+        }
+    }
+
+    return numbers;
+}
+
+// Выбираем попытку, которая уменьшает худший
+// возможный набор оставшихся вариантов
+string chooseGuess(const vector<string>& allNumbers,
+                   const vector<string>& candidates,
+                   const vector<string>& used) {
+    string bestGuess = "";
+    int bestWorstCase = 1000000;
+    bool bestIsCandidate = false;
+
+    for (const string& guess : allNumbers) {
+        // Не повторяем уже сделанные попытки
+        if (find(used.begin(), used.end(), guess) != used.end()) {
+            continue;
+        }
+
+        vector<int> groups(25, 0);
+
+        // Разбиваем варианты по возможным ответам
+        for (const string& candidate : candidates) {
+            auto result = getResult(candidate, guess);
+            int bulls = result.first;
+            int cows = result.second;
+
+            int group = bulls * 5 + cows;
+            groups[group]++;
+        }
+
+        // Находим самый большой набор в худшем случае
+        int worstCase = 0;
+
+        for (int count : groups) {
+            if (count > worstCase) {
+                worstCase = count;
+            }
+        }
+
+        // Если оценки равны, предпочитаем
+        // число, которое еще может быть ответом
+        bool isCandidate =
+            find(candidates.begin(), candidates.end(), guess)
+            != candidates.end();
+
+        if (worstCase < bestWorstCase ||
+            (worstCase == bestWorstCase &&
+             isCandidate && !bestIsCandidate)) {
+            bestWorstCase = worstCase;
+            bestGuess = guess;
+            bestIsCandidate = isCandidate;
+        }
+    }
+
+    return bestGuess;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    vector<string> allNumbers = createNumbers();
+    vector<string> candidates = allNumbers;
+    vector<string> used;
+
+    int attempts = 0;
+
+    cout << "Загадайте четырехзначное число.\n";
+    cout << "Цифры не должны повторяться, первая цифра не ноль.\n";
+    cout << "После каждой попытки введите количество быков и коров.\n\n";
+
+    while (true) {
+        string guess = chooseGuess(allNumbers, candidates, used);
+
+        if (guess.empty()) {
+            cout << "Не удалось выбрать следующий вариант.\n";
+            return 1;
+        }
+
+        attempts++;
+        used.push_back(guess);
+
+        cout << "Попытка " << attempts << ": " << guess << '\n';
+
+        int bulls, cows;
+
+        while (true) {
+            cout << "Быки и коровы: ";
+            if (!(cin >> bulls >> cows)) {
+                cout << "Ошибка ввода.\n";
+                return 1;
+            }
+
+            if (bulls >= 0 && bulls <= 4 &&
+                cows >= 0 && cows <= 4 &&
+                bulls + cows <= 4 &&
+                (bulls != 3 || cows != 1) &&
+                (bulls != 4 || cows == 0)) {
+                break;
+            }
+
+            cout << "Некорректный ответ. Повторите ввод.\n";
+        }
+
+        if (bulls == 4) {
+            cout << "Число угадано за " << attempts
+                 << " попыток!\n";
+            break;
+        }
+
+        // Оставляем только числа, согласующиеся с ответом
+        vector<string> remaining;
+
+        for (const string& candidate : candidates) {
+            auto result = getResult(candidate, guess);
+
+            if (result.first == bulls &&
+                result.second == cows) {
+                remaining.push_back(candidate);
+            }
+        }
+
+        candidates = remaining;
+
+        if (candidates.empty()) {
+            cout << "Ответы противоречат предыдущим результатам.\n";
+            cout << "Проверьте введенные быки и коровы.\n";
+            return 1;
+        }
+    }
+
+    return 0;
+}
